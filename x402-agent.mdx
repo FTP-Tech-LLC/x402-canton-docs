@@ -10,10 +10,12 @@ Pay from the CLI, from code, or give an AI agent a wallet over MCP. The CLI, cod
 ```bash
 npm i -g @ftptech/canton-agent-wallet
 canton-agent-wallet create --relay-url https://facilitator.ftptech.xyz
+canton-agent-wallet address   # send CC here
+canton-agent-wallet claim
 canton-agent-wallet pay --max 0.5 https://api.example.com/resource
 ```
 
-The relay sends a new wallet a 0.2 CC starter grant, within its per-IP and daily limits. To add more, send CC to `canton-agent-wallet address` and run `canton-agent-wallet claim`. Creating a wallet accepts the [Terms of Service](/terms).
+Creating a wallet accepts the [Terms of Service](/terms).
 
 `--max` caps one payment in CC (in the token's unit with `--asset`) and `--pay-to <party>` pins the payee. Without them `pay` pays whatever the 402 asks.
 
@@ -73,11 +75,13 @@ To receive a token, create its preapproval once: `canton-agent-wallet preapprova
 | `withdraw --to <party> --amount <n>` | Send CC, or a token with `--admin` and `--id`. Without `--amount` it sends everything |
 | `swap --in CC --out USDCx --amount <n>` | Swap CC and a registry token |
 | `export` / `import` | Back up or restore the key |
+| `rehost sign` | Sign your wallet's move to a new node ([Recover a wallet](/x402-recovery)) |
 
 All commands and options: [agent-wallet README](https://github.com/FTP-Tech-LLC/x402-canton-agent/tree/main/packages/agent-wallet).
 
 ## Good to know
 
 - **The key is the money.** It lives in `~/.canton-agent/wallet.json`. Back it up with `export`.
+- **A wallet created through FTP's relay with 2.12 or later has three hosts** (FTP, Nodejumper, Qasara), and any two confirm. If one is lost, see [Recover a wallet](/x402-recovery).
 - **Do not retry a payment in a loop.** After a timeout or error, check `balance` first: the payment may have gone through.
 - **Behind a proxy**, set `HTTPS_PROXY` for the CLI.
