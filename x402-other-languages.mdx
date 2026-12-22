@@ -3,7 +3,7 @@ title: "Other languages"
 description: "Take x402 payments in Go and Python with FTP's plugins for the official x402 SDKs."
 ---
 
-FTP's plugins add Canton to the official [x402 SDKs](https://github.com/x402-foundation/x402) for Go and Python. Payments settle through FTP's facilitator. The payer is charged only after your handler answers 2xx, and each payment is served once.
+FTP's plugins add Canton to the official [x402 SDKs](https://github.com/x402-foundation/x402) for Go and Python. Payments settle through FTP's facilitator. The payer is charged only after your handler answers 2xx.
 
 ## Before you start
 
@@ -72,13 +72,14 @@ The [package README](https://github.com/FTP-Tech-LLC/x402-canton-merchant/tree/m
 
 - A 4xx or 5xx from your handler is not charged. A 3xx becomes 502 and is not charged.
 - A replay of a served payment gets 402 `payment_already_redeemed`.
-- 503 `do NOT pay again; retry the same payment` means the payment may have moved. The client resends the same signature and is served once. The retry runs your handler again, so keep paid side effects idempotent.
+- 503 `do NOT pay again; retry the same payment` means the payment may have moved. The client resends the same signature, and the retry runs your handler again, so keep paid side effects idempotent.
+- One payment runs your handler at most three times: the first run and two retries. A 429 from your handler does not count, and on a retry it goes out as that 503. After the third run the same payment gets 402 `payment_already_redeemed`.
 - Use Redis in production: Go `goredis.NewStore`, Python `RedisStore.from_url`. The default memory store forgets payments on restart.
 - Limit per payer (`canton.PayerFrom`, `payer_from`), not only per IP, and let retries through (`canton.IsRetry`, `is_retry`).
 
 ## Deployment
 
 - Proxies must accept a 32 KiB `PAYMENT-SIGNATURE` header. nginx: `large_client_header_buffers 4 32k;`.
-- Set the proxy read timeout and the shutdown grace to at least the plugin's request budget: Go `canton.RequestBudget(cfg)`, 505 s by default; Python `request_budget(config)`, 465 s.
-- Python: gunicorn `--limit-request-field_size 32768 --timeout 470 --graceful-timeout 470`, waitress `channel_request_lookahead=1`, and TLS ended at a proxy.
+- Set the proxy read timeout and the shutdown grace to at least the plugin's request budget: Go `canton.RequestBudget(cfg)`, 565 s by default; Python `request_budget(config)`, 525 s.
+- Python: gunicorn `--limit-request-field_size 32768 --timeout 530 --graceful-timeout 530`, nginx `proxy_read_timeout 530s;`, waitress `channel_request_lookahead=1`, and TLS ended at a proxy.
 - Your handler must finish within the payment's lifetime, 120 s by default. A slower one lets the payment expire, and nothing is charged.

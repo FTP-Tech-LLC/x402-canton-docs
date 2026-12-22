@@ -128,7 +128,7 @@ app.use(
 
 - **Keep the preapproval live.** Without it payers get `402 invalid_exact_canton_preapproval_missing`. `preapproval --status` shows the expiry, `preapproval --force` renews early, and `--days 180` buys a longer one (about 0.016 CC per day).
 - **Charging USDCx or another token.** Create its preapproval once with `canton-agent-wallet preapproval --admin <registrar> --id USDCx`, and set `asset` and `extra.instrumentId` to the token from [MainNet values](/x402-payments#mainnet-values). Every token uses 10 decimals.
-- **More than one instance.** Each payment is served once per process. With several instances, pass a shared store so a payment is served once in total:
+- **More than one instance.** The default store refuses a replay only within one process. With several instances, pass a shared store:
   ```typescript
   const redeemed = {
     claim: async (id: string) => (await redis.set(`x402:${id}`, "1", { NX: true, EX: 93600 })) === "OK",
@@ -138,6 +138,7 @@ app.use(
   ```
 - **Header size.** The payment header is 8 to 10 KiB. Every proxy in front of your app must accept 16 KiB: nginx `large_client_header_buffers 4 16k;`, Node `--max-http-header-size=32768`.
 - **Route keys are literal.** Use `"METHOD /path"`; a pattern (`:id`, `*`) is refused at startup.
-- **Settlement runs before your handler.** If the handler answers 5xx or throws, the payment is given back and the payer retries the same payment without paying again.
+- **Settlement runs before your handler.** If the handler answers 5xx or throws, the payment is given back and the payer retries the same payment without paying again. One payment runs your handler at most three times: the first run and two retries. After that the same payment gets 402 `payment_already_redeemed`.
+- **Rate limits.** A 429 from your handler goes out as 503 `do NOT pay again; retry the same payment` and does not count as a run, because the payment has already settled. This needs a store with `release`, as the default one has.
 - **Busy wallet.** Every payment adds a holding. Run `canton-agent-wallet merge` now and then.
 - **`feePayer` set before 2026-09-29?** Switch it to the value above.
