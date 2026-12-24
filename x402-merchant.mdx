@@ -128,6 +128,7 @@ app.use(
 
 - **Keep the preapproval live.** Without it payers get `402 invalid_exact_canton_preapproval_missing`. `preapproval --status` shows the expiry, `preapproval --force` renews early, and `--days 180` buys a longer one (about 0.016 CC per day).
 - **Charging USDCx or another token.** Create its preapproval once with `canton-agent-wallet preapproval --admin <registrar> --id USDCx`, and set `asset` and `extra.instrumentId` to the token from [MainNet values](/x402-payments#mainnet-values). Every token uses 10 decimals.
+- **Charging USDC.** Price it in steps of 0.000001 USDC (`10000` in `amount`). Its payment header is about 22 KB, so your server and every proxy in front must accept request headers of 32 KB: `node --max-http-header-size=32768 server.js`.
 - **More than one instance.** The default store refuses a replay only within one process. With several instances, pass a shared store:
   ```typescript
   const redeemed = {
