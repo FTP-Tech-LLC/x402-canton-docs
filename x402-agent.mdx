@@ -19,7 +19,7 @@ Creating a wallet accepts the [Terms of Service](/terms).
 
 `--max` caps one payment in CC (in the token's unit with `--asset`) and `--pay-to <party>` pins the payee. Without them `pay` pays whatever the 402 asks.
 
-If a payment was signed and the request does not end in a 2xx, `pay` exits 2: the payment may have settled. Check `balance` before paying again. Exit 1 means nothing was signed.
+If a payment was signed and the request does not end in a 2xx, `pay` exits 2: the payment may have settled. Check `balance` before paying again. Exit 1 means nothing was paid.
 
 ## Code
 
@@ -63,6 +63,37 @@ canton-agent-wallet pay --asset USDCx --max 1 https://api.example.com/resource
 
 To receive a token, create its preapproval once: `canton-agent-wallet preapproval --admin <registrar> --id USDCx`. Registrars are in [MainNet values](/x402-payments#mainnet-values).
 
+## Sellers on Base and Solana
+
+Most x402 APIs take only USDC on Base or Solana. From `canton-agent-wallet` 2.17 and `canton-x402-mcp` 2.14, `pay` pays them too. FTP signs the USDC payment to the seller, and you pay FTP on Canton: the price plus 4% in CC, or plus 3% in USDCx.
+
+```bash
+canton-agent-wallet pay --max 0.5 https://api.example.com/base-only
+canton-agent-wallet pay --max 0.5 --data '{"query": "canton network"}' https://api.example.com/search
+```
+
+The MCP `pay` does the same. `find_paid_apis` with a query finds such APIs and shows what they cost in CC. In code, pass `crossChain`:
+
+```typescript
+import { makePayingFetch, resolveCrossChain } from "@ftptech/canton-agent-wallet";
+
+const payFetch = await makePayingFetch({
+  relayUrl: "https://facilitator.ftptech.xyz",
+  network: "canton:mainnet",
+  maxPaymentValue: "0.5",
+  crossChain: resolveCrossChain(process.env, "canton:mainnet"),
+});
+```
+
+- **Limits.** $1 per payment and $10 per wallet in 24 hours. Your own `--max` and spend policy apply as usual.
+- **Time.** A call usually takes 6-15 seconds. On Solana the seller has about 32 seconds to send the payment to the network, whoever signs it.
+- **If the seller does not take the USDC,** what you paid becomes your credit and lowers the price of your next payments of this kind. It takes about 20 minutes after the seller's time limit on Base and about two minutes on Solana. The link that `pay` prints shows what became of a payment.
+- **Your request stays with you.** FTP gets the price, the seller's payment address and your party id, never the URL, the request or the answer.
+- **Pin the seller** with `--pay-to`, its address on Base or Solana.
+- **Accounts tied to a wallet** do not work: every payment comes from FTP's address on that network.
+
+`CANTON_AGENT_CROSSCHAIN_URL=off` turns it off.
+
 ## Commands
 
 | Command | Does |
@@ -71,7 +102,7 @@ To receive a token, create its preapproval once: `canton-agent-wallet preapprova
 | `address` | Your party id, to receive funds |
 | `balance` | Holdings of every token |
 | `claim` | Accept incoming transfers |
-| `pay [--max <n>] [--pay-to <party>] [--asset <SYM>] <url>` | Fetch a URL and pay its 402 |
+| `pay [--max <n>] [--pay-to <payee>] [--asset <SYM>] [--method <m>] [--header "<name>: <value>"] [--data <body>] <url>` | Send a request and pay its 402 |
 | `withdraw --to <party> --amount <n>` | Send CC, or a token with `--admin` and `--id`. Without `--amount` it sends everything |
 | `swap --in CC --out USDCx --amount <n>` | Swap CC and a registry token |
 | `export` / `import` | Back up or restore the key |
